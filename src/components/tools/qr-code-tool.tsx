@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Download, ImageUp, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ImagePlus, ImageUp, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -16,14 +16,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToolActions } from "@/components/tools/tool-actions";
 import { contrastRatio, parseHex, relativeLuminance } from "@/lib/color";
 import { downloadBytes } from "@/lib/download";
-import { loadImageFromFile } from "@/lib/image-convert";
+import { convertImage, loadImageFromFile } from "@/lib/image-convert";
 import {
   decodeQrFromImage,
   generateQrMatrix,
   renderQrToCanvas,
   renderQrToSvg,
   type ErrorCorrectionLevel,
+  type QrGradient,
   type QrMatrix,
+  type QrShape,
 } from "@/lib/qr-code";
 import { getDictionary } from "@/i18n/dictionaries";
 import { useLocale } from "@/i18n/use-locale";
@@ -33,6 +35,38 @@ import { cn, formatTemplate } from "@/lib/utils";
 type Tab = "generate" | "read";
 
 const LEVELS: ErrorCorrectionLevel[] = ["L", "M", "Q", "H"];
+const SHAPES: QrShape[] = ["square", "rounded", "circle"];
+const GRADIENTS = ["none", "linear", "radial"] as const;
+
+/** ロゴを埋め込むときの最大辺（大きな写真でSVGが重くならないよう縮小する） */
+const MAX_LOGO_SIZE = 1024;
+
+type Preset = {
+  id: "classic" | "rounded" | "dots" | "sunset" | "ocean";
+  foreground: string;
+  background: string;
+  eyeColor: string;
+  moduleShape: QrShape;
+  eyeShape: QrShape;
+  gradient: QrGradient | null;
+};
+
+const PRESETS: Preset[] = [
+  { id: "classic", foreground: "#000000", background: "#ffffff", eyeColor: "#000000", moduleShape: "square", eyeShape: "square", gradient: null },
+  { id: "rounded", foreground: "#1f2937", background: "#ffffff", eyeColor: "#1f2937", moduleShape: "rounded", eyeShape: "rounded", gradient: null },
+  { id: "dots", foreground: "#1e3a8a", background: "#ffffff", eyeColor: "#1e3a8a", moduleShape: "circle", eyeShape: "circle", gradient: null },
+  { id: "sunset", foreground: "#7c3aed", background: "#ffffff", eyeColor: "#7c3aed", moduleShape: "rounded", eyeShape: "circle", gradient: { type: "linear", color: "#db2777" } },
+  { id: "ocean", foreground: "#0f766e", background: "#f0fdfa", eyeColor: "#115e59", moduleShape: "circle", eyeShape: "rounded", gradient: { type: "radial", color: "#0369a1" } },
+];
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 /** これ未満のコントラスト比だと読み取りにくくなる旨を表示する */
 const MIN_CONTRAST = 3;
@@ -53,6 +87,18 @@ export function QrCodeTool() {
   const [margin, setMargin] = React.useState(4);
   const [foreground, setForeground] = React.useState("#000000");
   const [background, setBackground] = React.useState("#ffffff");
+  const [eyeColor, setEyeColor] = React.useState("#000000");
+  const [moduleShape, setModuleShape] = React.useState<QrShape>("square");
+  const [eyeShape, setEyeShape] = React.useState<QrShape>("square");
+  const [gradientType, setGradientType] = React.useState<(typeof GRADIENTS)[number]>("none");
+  const [gradientColor, setGradientColor] = React.useState("#db2777");
+  const [logoFrame, setLogoFrame] = React.useState<QrShape | "none">("none");
+  const [logo, setLogo] = React.useState<{ image: HTMLImageElement; dataUrl: string; name: string } | null>(null);
+  const [logoScale, setLogoScale] = React.useState(0.2);
+  const [logoError, setLogoError] = React.useState<string | null>(null);
+  /** 生成した画像を実際に読み取れたか（null は未確認） */
+  const [scannable, setScannable] = React.useState<boolean | null>(null);
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [matrix, setMatrix] = React.useState<QrMatrix | null>(null);
   const [generateError, setGenerateError] = React.useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
@@ -93,23 +139,95 @@ export function QrCodeTool() {
     };
   }, [deferredText, level, dict]);
 
+  const renderOptions = React.useMemo(
+    () => ({
+      pixelSize: size,
+      margin,
+      foreground,
+      background,
+      eyeColor,
+      moduleShape,
+      eyeShape,
+      logo: logo && { image: logo.image, dataUrl: logo.dataUrl, scale: logoScale, frame: logoFrame },
+      gradient: gradientType === "none" ? null : { type: gradientType, color: gradientColor },
+    }),
+    [size, margin, foreground, background, eyeColor, moduleShape, eyeShape, logo, logoScale, logoFrame, gradientType, gradientColor]
+  );
+
   React.useEffect(() => {
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      setPreviewUrl(
-        matrix
-          ? renderQrToCanvas(matrix, { pixelSize: size, margin, foreground, background }).toDataURL("image/png")
-          : null
-      );
+      setScannable(null);
+      if (!matrix) {
+        setPreviewUrl(null);
+        return;
+      }
+      const url = renderQrToCanvas(matrix, renderOptions).toDataURL("image/png");
+      setPreviewUrl(url);
+      // デザインやロゴで読み取れなくなっていないか、生成した画像を実際に読み取って確かめる
+      const image = new Image();
+      image.src = url;
+      image
+        .decode()
+        .then(() => decodeQrFromImage(image))
+        .then((result) => {
+          if (!cancelled) setScannable(result.ok);
+        })
+        .catch(() => {});
     }, 0);
-    return () => window.clearTimeout(timer);
-  }, [matrix, size, margin, foreground, background]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [matrix, renderOptions]);
 
   const contrast = React.useMemo(() => {
-    const fg = parseHex(foreground);
     const bg = parseHex(background);
-    if (!fg || !bg) return null;
-    return { ratio: contrastRatio(fg, bg), inverted: relativeLuminance(fg) > relativeLuminance(bg) };
-  }, [foreground, background]);
+    const colors = [foreground, eyeColor, ...(gradientType === "none" ? [] : [gradientColor])].map(parseHex);
+    if (!bg || colors.some((c) => !c)) return null;
+    return {
+      ratio: Math.min(...colors.map((c) => contrastRatio(c!, bg))),
+      inverted: colors.some((c) => relativeLuminance(c!) > relativeLuminance(bg)),
+    };
+  }, [foreground, background, eyeColor, gradientType, gradientColor]);
+
+  function applyPreset(preset: Preset) {
+    setForeground(preset.foreground);
+    setBackground(preset.background);
+    setEyeColor(preset.eyeColor);
+    setModuleShape(preset.moduleShape);
+    setEyeShape(preset.eyeShape);
+    setGradientType(preset.gradient?.type ?? "none");
+    if (preset.gradient) setGradientColor(preset.gradient.color);
+  }
+
+  async function handleLogoFile(file: File) {
+    if (!file.type.startsWith("image/")) {
+      setLogoError(dict.invalidFileType);
+      return;
+    }
+    try {
+      const loaded = await loadImageFromFile(file);
+      URL.revokeObjectURL(loaded.objectUrl);
+      const { naturalWidth: w, naturalHeight: h } = loaded.image;
+      const ratio = MAX_LOGO_SIZE / Math.max(w, h);
+      // ベクター画像はそのまま、大きな画像は縮小してから SVG へ埋め込めるよう data URL にする
+      const blob =
+        file.type !== "image/svg+xml" && ratio < 1
+          ? await convertImage(loaded.image, { format: "image/png", quality: 100, width: w * ratio, height: h * ratio })
+          : file;
+      const dataUrl = await readAsDataUrl(blob);
+      const image = new Image();
+      image.src = dataUrl;
+      await image.decode();
+      setLogo({ image, dataUrl, name: file.name });
+      setLogoError(null);
+      // ロゴで隠れた部分は誤り訂正で補うため、最も強いレベルにする
+      setLevel("H");
+    } catch {
+      setLogoError(dict.loadError);
+    }
+  }
 
   const handleReadFile = React.useCallback(
     async (file: File) => {
@@ -165,14 +283,14 @@ export function QrCodeTool() {
 
   function handleDownloadPng() {
     if (!matrix) return;
-    renderQrToCanvas(matrix, { pixelSize: size, margin, foreground, background }).toBlob((blob) => {
+    renderQrToCanvas(matrix, renderOptions).toBlob((blob) => {
       if (blob) downloadBytes(blob, "qrcode.png", "image/png");
     }, "image/png");
   }
 
   function handleDownloadSvg() {
     if (!matrix) return;
-    const svg = renderQrToSvg(matrix, { margin, foreground, background });
+    const svg = renderQrToSvg(matrix, renderOptions);
     downloadBytes(new TextEncoder().encode(svg), "qrcode.svg", "image/svg+xml");
   }
 
@@ -269,13 +387,36 @@ export function QrCodeTool() {
                 </div>
                 <Slider value={[margin]} onValueChange={([value]) => setMargin(value)} min={0} max={10} step={1} aria-label={dict.marginLabel} />
               </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">{dict.presetLabel}</span>
+                <div className="flex flex-wrap gap-2">
+                  {PRESETS.map((preset) => (
+                    <Button key={preset.id} type="button" variant="outline" size="sm" onClick={() => applyPreset(preset)}>
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 rounded-full border"
+                        style={{
+                          background: preset.gradient
+                            ? `linear-gradient(135deg, ${preset.foreground}, ${preset.gradient.color})`
+                            : preset.foreground,
+                        }}
+                      />
+                      {dict.presets[preset.id]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
               <div className="flex flex-wrap gap-6">
                 <label className="flex items-center gap-2 text-sm">
                   {dict.foregroundLabel}
                   <input
                     type="color"
                     value={foreground}
-                    onChange={(e) => setForeground(e.target.value)}
+                    onChange={(e) => {
+                      // 目の色を個別に変えていなければ、前景色に合わせて変える
+                      if (eyeColor === foreground) setEyeColor(e.target.value);
+                      setForeground(e.target.value);
+                    }}
                     className="h-7 w-10 cursor-pointer rounded border bg-transparent"
                   />
                 </label>
@@ -288,6 +429,43 @@ export function QrCodeTool() {
                     className="h-7 w-10 cursor-pointer rounded border bg-transparent"
                   />
                 </label>
+                <label className="flex items-center gap-2 text-sm">
+                  {dict.eyeColorLabel}
+                  <input
+                    type="color"
+                    value={eyeColor}
+                    onChange={(e) => setEyeColor(e.target.value)}
+                    className="h-7 w-10 cursor-pointer rounded border bg-transparent"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap items-end gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium">{dict.gradientLabel}</span>
+                  <Select value={gradientType} onValueChange={(value) => setGradientType(value as (typeof GRADIENTS)[number])}>
+                    <SelectTrigger className="w-44" aria-label={dict.gradientLabel}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GRADIENTS.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {dict.gradients[item]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {gradientType !== "none" && (
+                  <label className="flex h-9 items-center gap-2 text-sm">
+                    {dict.gradientColorLabel}
+                    <input
+                      type="color"
+                      value={gradientColor}
+                      onChange={(e) => setGradientColor(e.target.value)}
+                      className="h-7 w-10 cursor-pointer rounded border bg-transparent"
+                    />
+                  </label>
+                )}
               </div>
               {contrast && (contrast.ratio < MIN_CONTRAST || contrast.inverted) && (
                 <p className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
@@ -295,6 +473,89 @@ export function QrCodeTool() {
                   {contrast.inverted ? dict.invertedWarning : dict.lowContrastWarning}
                 </p>
               )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {[
+                  { label: dict.moduleShapeLabel, value: moduleShape, onChange: setModuleShape },
+                  { label: dict.eyeShapeLabel, value: eyeShape, onChange: setEyeShape },
+                ].map((item) => (
+                  <div key={item.label} className="flex flex-col gap-1.5">
+                    <span className="text-sm font-medium">{item.label}</span>
+                    <Select value={item.value} onValueChange={(value) => item.onChange(value as QrShape)}>
+                      <SelectTrigger className="w-full" aria-label={item.label}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SHAPES.map((shape) => (
+                          <SelectItem key={shape} value={shape}>
+                            {dict.shapes[shape]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium">{dict.logoLabel}</span>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleLogoFile(file);
+                    e.target.value = "";
+                  }}
+                />
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => logoInputRef.current?.click()}>
+                    <ImagePlus className="size-4" />
+                    {dict.logoChoose}
+                  </Button>
+                  {logo && (
+                    <>
+                      <span className="min-w-0 truncate text-sm text-muted-foreground">{logo.name}</span>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setLogo(null)} aria-label={dict.logoRemove}>
+                        <X className="size-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+                {logo && (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm">{dict.logoSizeLabel}</span>
+                      <span className="text-sm text-muted-foreground tabular-nums">{Math.round(logoScale * 100)}%</span>
+                    </div>
+                    <Slider
+                      value={[logoScale]}
+                      onValueChange={([value]) => setLogoScale(value)}
+                      min={0.1}
+                      max={0.3}
+                      step={0.01}
+                      aria-label={dict.logoSizeLabel}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm">{dict.logoFrameLabel}</span>
+                      <Select value={logoFrame} onValueChange={(value) => setLogoFrame(value as QrShape | "none")}>
+                        <SelectTrigger className="w-32" aria-label={dict.logoFrameLabel}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(["none", ...SHAPES] as const).map((item) => (
+                            <SelectItem key={item} value={item}>
+                              {item === "none" ? dict.frameNone : dict.shapes[item]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{dict.logoHint}</p>
+                  </>
+                )}
+                {logoError && <p className="text-sm text-destructive">{logoError}</p>}
+              </div>
             </div>
           </div>
 
@@ -311,6 +572,21 @@ export function QrCodeTool() {
               <span className="text-xs text-muted-foreground">
                 {formatTemplate(dict.versionInfo, { version: matrix.version, modules: matrix.size })}
               </span>
+            )}
+            {matrix && scannable !== null && (
+              <p
+                className={cn(
+                  "flex items-start gap-1.5 text-xs",
+                  scannable ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
+                )}
+              >
+                {scannable ? (
+                  <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                )}
+                {scannable ? dict.scanOk : dict.scanNg}
+              </p>
             )}
             <div className="flex flex-wrap justify-center gap-2">
               <Button type="button" onClick={handleDownloadPng} disabled={!matrix}>

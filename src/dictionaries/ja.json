@@ -1151,6 +1151,38 @@
       "marginLabel": "余白（モジュール数）",
       "foregroundLabel": "前景色",
       "backgroundLabel": "背景色",
+      "eyeColorLabel": "角の目印の色",
+      "presetLabel": "デザインのプリセット",
+      "presets": {
+        "classic": "クラシック",
+        "rounded": "角丸",
+        "dots": "ドット",
+        "sunset": "サンセット",
+        "ocean": "オーシャン"
+      },
+      "gradientLabel": "ドットのグラデーション",
+      "gradients": {
+        "none": "なし（単色）",
+        "linear": "線形（斜め）",
+        "radial": "放射状"
+      },
+      "gradientColorLabel": "終わりの色（開始は前景色）",
+      "logoFrameLabel": "ロゴの枠",
+      "frameNone": "なし",
+      "moduleShapeLabel": "ドットの形",
+      "eyeShapeLabel": "角の目印（位置検出パターン）の形",
+      "shapes": {
+        "square": "四角",
+        "rounded": "角丸",
+        "circle": "丸"
+      },
+      "logoLabel": "中央のロゴ画像",
+      "logoChoose": "画像を選択",
+      "logoRemove": "ロゴ画像を削除",
+      "logoSizeLabel": "ロゴの大きさ（QRコードの幅に対する割合）",
+      "logoHint": "ロゴで隠れた部分は誤り訂正で補うため、誤り訂正レベルをHに切り替えました。読み取れない場合はロゴを小さくしてください。",
+      "scanOk": "読み取りテストに成功しました",
+      "scanNg": "このデザインでは読み取れない可能性があります。ロゴを小さくする、誤り訂正レベルを上げる、形を四角に戻すなどを試してください。",
       "lowContrastWarning": "前景色と背景色のコントラストが低いため、読み取れない場合があります。",
       "invertedWarning": "前景色が背景色より明るいため、読み取りに対応していないアプリがあります。濃い前景色・明るい背景色をおすすめします。",
       "previewAlt": "生成したQRコード",
