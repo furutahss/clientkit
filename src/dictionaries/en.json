@@ -1151,6 +1151,38 @@
       "marginLabel": "Quiet zone (modules)",
       "foregroundLabel": "Foreground",
       "backgroundLabel": "Background",
+      "eyeColorLabel": "Corner markers",
+      "presetLabel": "Design presets",
+      "presets": {
+        "classic": "Classic",
+        "rounded": "Rounded",
+        "dots": "Dots",
+        "sunset": "Sunset",
+        "ocean": "Ocean"
+      },
+      "gradientLabel": "Dot gradient",
+      "gradients": {
+        "none": "None (solid)",
+        "linear": "Linear (diagonal)",
+        "radial": "Radial"
+      },
+      "gradientColorLabel": "End color (starts from foreground)",
+      "logoFrameLabel": "Logo frame",
+      "frameNone": "None",
+      "moduleShapeLabel": "Dot shape",
+      "eyeShapeLabel": "Corner marker (finder pattern) shape",
+      "shapes": {
+        "square": "Square",
+        "rounded": "Rounded",
+        "circle": "Circle"
+      },
+      "logoLabel": "Center logo",
+      "logoChoose": "Choose image",
+      "logoRemove": "Remove logo",
+      "logoSizeLabel": "Logo size (relative to the code width)",
+      "logoHint": "Error correction makes up for the area the logo covers, so the level was switched to H. If the code doesn't scan, make the logo smaller.",
+      "scanOk": "Scan test passed",
+      "scanNg": "This design may not scan. Try a smaller logo, a higher error correction level, or square shapes.",
       "lowContrastWarning": "The contrast between foreground and background is low, so the code may not scan.",
       "invertedWarning": "The foreground is lighter than the background, which some scanner apps don't support. A dark foreground on a light background is recommended.",
       "previewAlt": "Generated QR code",

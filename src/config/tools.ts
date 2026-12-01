@@ -2227,19 +2227,19 @@ const toolDefinitions: Tool[] = [
       en: "Create QR codes from text or URLs, and read QR codes from image files.",
     },
     longDescription: {
-      ja: "テキストやURLからQRコードを生成し、PNG・SVGでダウンロードできるツールです。サイズ・誤り訂正レベル・色・余白を指定でき、画像ファイルに写ったQRコードの読み取りにも対応します。すべてブラウザ内で処理されます。",
-      en: "A tool that creates QR codes from text or URLs and lets you download them as PNG or SVG. You can set the size, error correction level, colors, and quiet zone, and it can also read QR codes from image files. Everything runs in your browser.",
+      ja: "テキストやURLからQRコードを生成し、PNG・SVGでダウンロードできるツールです。サイズ・誤り訂正レベル・色・余白に加え、ドットや角の形、グラデーション、中央へのロゴ画像と枠の配置も指定でき（プリセットあり）、画像ファイルに写ったQRコードの読み取りにも対応します。すべてブラウザ内で処理されます。",
+      en: "A tool that creates QR codes from text or URLs and lets you download them as PNG or SVG. Besides the size, error correction level, colors, and quiet zone, you can change the dot and corner shapes, add a gradient, place a framed logo in the center, or start from a preset, and it can also read QR codes from image files. Everything runs in your browser.",
     },
     howToUse: {
       ja: [
         "「生成」タブで、QRコードにしたいテキストやURLを入力します。入力と同時にプレビューが更新されます。",
-        "誤り訂正レベル、画像サイズ、余白、前景色・背景色を調整します。色の組み合わせが読み取りにくい場合は警告が表示されます。",
+        "誤り訂正レベル、画像サイズ、余白を調整し、プリセットを選ぶか、色・グラデーション・ドットや角の形を設定します。必要なら中央にロゴ画像を配置し、枠を付けられます。生成した画像は自動で読み取りテストされ、読み取りにくい場合は警告が表示されます。",
         "「PNGをダウンロード」または「SVGをダウンロード」で保存します。印刷物にはサイズを変えても劣化しないSVGがおすすめです。",
         "QRコードを読み取るときは「読み取り」タブで画像をドラッグ＆ドロップするか、クリップボードから貼り付けます。",
       ],
       en: [
         "On the \"Generate\" tab, enter the text or URL to encode. The preview updates as you type.",
-        "Adjust the error correction level, image size, quiet zone, and foreground/background colors. A warning appears if the color combination may be hard to scan.",
+        "Adjust the error correction level, image size, and quiet zone, then pick a preset or set the colors, gradient, and dot and corner shapes. Optionally place a logo in the center and add a frame around it. The result is scan-tested automatically, and a warning appears if it may be hard to scan.",
         "Save with \"Download PNG\" or \"Download SVG\". For print, SVG is recommended because it scales without losing quality.",
         "To read a QR code, drag and drop an image on the \"Read\" tab, or paste it from the clipboard.",
       ],

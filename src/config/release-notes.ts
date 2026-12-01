@@ -19,6 +19,12 @@ export type ReleaseNoteGroup = {
  */
 export const releaseNotes: ReleaseNoteGroup[] = [
   {
+    date: "2026-12-01",
+    entries: [
+      { type: "improvement", title: { ja: "QRコード生成でデザインを変更できるように（ドット・角の形、角の色、グラデーション、中央へのロゴ画像と枠、デザインのプリセット、生成時の読み取りテスト）", en: "The QR code generator now supports custom designs: dot and corner shapes, corner color, gradients, a framed center logo, design presets, and an automatic scan test" } },
+    ],
+  },
+  {
     date: "2026-11-26",
     entries: [
       { type: "improvement", title: { ja: "Markdown表ツールがExcelに対応（コピーしたセルを貼り付けるとMarkdownの表に、Markdownの表はExcelへ貼り付けられる形に自動で変換）", en: "The Markdown table tool now works with Excel: pasted cells become a Markdown table, and a Markdown table becomes cells you can paste back into Excel" } },
